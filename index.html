@@ -1,0 +1,382 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="CheckNote">
+<title>CheckNote ベッド作業チェック</title>
+<meta name="claude:search" content="病院内のベッド作業で、事前に控えたベッド番号を登録し、作業済みの番号を入力していくチェックアプリ「CheckNote」。同じ番号を二度入れると重複警告、リストにない番号はリスト外警告を出し、残り・完了・保留を一覧で確認できる。白地に濃いティールの差し色で、大きな入力欄と番号タイルが並ぶ、現場向けの点検チェックリスト・進捗管理ツール。ExcelやCSVから番号の列を選んで取り込める。">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@300;500;700&family=Noto+Sans+JP:wght@400;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light;--bg:#fff;--sf:#f3f6f6;--ln:#dce3e4;--ink:#14161a;--mut:#5f6a70;--tl:#0b5d63;--tl2:#e3f0ef;--pink:#d6336c;--amb:#b87800;--amb2:#fff3d4}
+*{box-sizing:border-box;min-width:0;border-radius:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Hanken Grotesk","Noto Sans JP",system-ui,sans-serif;overflow-x:clip;padding-bottom:env(safe-area-inset-bottom)}
+button,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer;min-height:44px;border:1px solid var(--ln);background:#fff;padding:0 14px}
+button:hover{border-color:var(--ink)}
+button:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid var(--tl);outline-offset:1px}
+.wrap{max-width:900px;margin:0 auto;padding:0 16px}
+svg{width:18px;height:18px;flex:none}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{padding:20px 0 0}
+.top{display:flex;align-items:baseline;gap:6px 16px;flex-wrap:wrap}
+h1{font-weight:700;font-size:clamp(30px,6vw,40px);line-height:1.05;margin:0;letter-spacing:.02em}
+h1 small{display:block;font-size:13px;font-weight:500;color:var(--mut);letter-spacing:.08em;margin-top:4px}
+#job{flex:1 1 220px;background:transparent;border:0;border-bottom:1px solid var(--ln);font-size:16px;padding:8px 2px;color:var(--ink)}
+#job::placeholder{color:#9aa4a8}
+.stat{display:grid;grid-template-columns:1.4fr repeat(3,minmax(0,1fr));margin-top:18px;border:1px solid var(--ln)}
+.stat div{padding:10px 14px;border-left:1px solid var(--ln)}
+.stat div:first-child{border:0;background:var(--tl);color:#fff}
+.stat small{display:block;color:var(--mut);font-size:13px}
+.stat div:first-child small{color:#cfe6e4}
+.stat strong{font-size:clamp(24px,5.5vw,34px);font-weight:700;line-height:1.1;font-variant-numeric:tabular-nums}
+.stat div:first-child strong{font-size:clamp(34px,8vw,48px)}
+#sHold{color:var(--amb)}
+.bar{height:6px;background:var(--sf)}
+.bar i{display:block;height:100%;background:var(--tl);width:0;transition:width .3s}
+</style>
+<header class="wrap">
+  <div class="top">
+    <h1>CheckNote<small>ベッド作業チェック</small></h1>
+    <input id="job" placeholder="病院名・病棟・作業内容" aria-label="作業名">
+  </div>
+  <div class="stat">
+    <div><small>残り</small><strong id="sRest">0</strong></div>
+    <div><small>全体</small><strong id="sAll">0</strong></div>
+    <div><small>完了</small><strong id="sDone">0</strong></div>
+    <div><small>保留</small><strong id="sHold">0</strong></div>
+  </div>
+  <div class="bar"><i id="pBar"></i></div>
+</header>
+
+<style>
+.entry{position:sticky;top:0;z-index:5;background:rgba(255,255,255,.96);backdrop-filter:blur(6px);padding:14px 0;border-bottom:1px solid var(--ln)}
+.row{display:flex;gap:8px}
+#num{flex:1;font-size:28px;font-weight:700;letter-spacing:.06em;padding:8px 14px;background:#fff;color:var(--ink);border:2px solid var(--ink);min-height:62px}
+#num:focus-visible{outline:0;border-color:var(--tl)}
+#num::placeholder{color:#b3bcc0;font-weight:500;letter-spacing:0}
+#go{background:var(--tl);color:#fff;border:0;font-weight:700;font-size:18px;padding:0 24px;min-height:62px}
+#go:hover{background:#08474c}
+#kb{min-height:62px;padding:0 12px;font-size:14px;color:var(--mut)}
+#fb{margin-top:10px;padding:10px 14px;min-height:58px;display:flex;align-items:center;gap:8px 14px;flex-wrap:wrap;background:var(--sf);border-left:5px solid var(--ln)}
+#fb .big{font-size:22px;font-weight:700;line-height:1.2}
+#fb .msg{flex:1 1 180px;color:var(--mut);font-size:15px}
+#fb.ok{background:var(--tl2);border-color:var(--tl)}#fb.ok .big{color:var(--tl)}
+#fb.dup{background:var(--pink);border-color:#8f1d45;color:#fff}#fb.dup .msg{color:#fff}
+#fb.out{background:var(--amb2);border-color:var(--amb)}#fb.out .big{color:var(--amb)}#fb.out .msg{color:var(--ink)}
+#fb.out button{background:var(--amb);color:#fff;border:0;font-weight:700}
+.shake{animation:sh .35s}
+@keyframes sh{25%{transform:translateX(-8px)}75%{transform:translateX(8px)}}
+</style>
+<section class="entry">
+  <div class="wrap">
+    <form class="row" id="f" autocomplete="off">
+      <input id="num" inputmode="numeric" enterkeyhint="done" placeholder="ベッド番号" aria-label="作業したベッド番号">
+      <button type="button" id="kb" aria-label="キーボード切替">ABC</button>
+      <button id="go">完了</button>
+    </form>
+    <div id="fb"><span class="msg">作業が終わったベッドの番号を入れて「完了」。重複とリスト外はここで止めます。</span></div>
+  </div>
+</section>
+
+<style>
+main{padding:8px 0 48px}
+.tabs{display:flex;overflow-x:auto;border-bottom:1px solid var(--ln)}
+.tabs button{border:0;background:none;color:var(--mut);border-bottom:3px solid transparent;flex:none;padding:0 16px}
+.tabs button[aria-selected=true]{color:var(--ink);border-bottom-color:var(--tl);font-weight:700}
+.tools{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:14px 0}
+.tools button{display:flex;align-items:center;justify-content:center;gap:6px;font-size:14px;color:var(--mut);padding:0 6px;white-space:nowrap}
+@media(max-width:520px){.tools button{flex-direction:column;gap:2px;font-size:12px;min-height:56px}}
+.tools button:hover{color:var(--ink)}
+#grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(100px,1fr));gap:8px}
+.c{text-align:left;padding:8px 12px;min-height:66px;border:1px solid var(--ln);background:#fff;display:flex;flex-direction:column;justify-content:center;border-left:4px solid var(--ln)}
+.c b{font-size:21px;line-height:1.15;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.c small:empty{display:none}
+.c small{font-size:13px;color:var(--mut);line-height:1.3}
+.c.todo{border-left-color:var(--pink)}
+.c.done{background:var(--tl2);border-color:var(--tl2);border-left-color:var(--tl)}.c.done b{color:var(--tl)}
+.c.hold{background:var(--amb2);border-color:var(--amb2);border-left-color:var(--amb)}.c.hold b{color:var(--amb)}
+.c.ex small::after{content:" ・リスト外";color:var(--amb)}
+.c.flash{background:var(--tl);border-color:var(--tl)}.c.flash b,.c.flash small{color:#fff}
+.empty{padding:28px 0;color:var(--mut)}
+.note{font-size:13px;color:var(--mut);margin:10px 0 0}
+</style>
+<main class="wrap">
+  <div class="tabs" role="tablist" id="tabs"></div>
+  <div class="tools">
+    <button id="bUndo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 14 4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/></svg>1つ戻す</button>
+    <button id="bList"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg>番号を登録</button>
+    <button id="bSum"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 4h16v16H4zM8 9h8M8 13h8M8 17h5"/></svg>まとめ</button>
+    <button id="bNew"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg>新しい作業</button>
+  </div>
+  <div id="grid"></div>
+  <p class="note" id="sample"></p>
+</main>
+
+<style>
+dialog{border:0;padding:0;background:#fff;color:var(--ink);width:min(560px,calc(100% - 24px));max-height:calc(100% - 24px);box-shadow:0 20px 60px rgba(20,22,26,.25);border-top:5px solid var(--tl)}
+dialog::backdrop{background:rgba(20,22,26,.45)}
+.dl{padding:20px}
+.dl h2{margin:0 0 6px;font-size:22px;line-height:1.2}
+.dl p{margin:4px 0 10px;color:var(--mut);font-size:15px}
+textarea{width:100%;min-height:180px;background:#fff;border:1px solid var(--ink);padding:10px;font-size:16px}
+.act{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.act button{flex:1 1 120px}
+.pri{background:var(--tl);color:#fff;border:0;font-weight:700}
+.dng{background:var(--pink);color:#fff;border:0;font-weight:700}
+.chips{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}
+.chips button{font-size:14px;min-height:40px}
+#hMemo{width:100%;min-height:44px;background:#fff;border:1px solid var(--ink);padding:8px 10px;font-size:16px}
+pre{background:var(--sf);padding:12px;white-space:pre-wrap;font-size:14px;max-height:45vh;overflow:auto;margin:8px 0 0;font-family:inherit}
+#prev{font-size:14px;color:var(--mut);margin-top:8px}
+#prev .w{color:var(--amb)}
+#hHold{border-color:var(--amb);color:var(--amb)}
+.fbtn{display:flex;align-items:center;justify-content:center;gap:8px;min-height:52px;border:2px solid var(--tl);color:var(--tl);font-weight:700;cursor:pointer;margin-bottom:10px}
+.fbtn:focus-within{outline:3px solid var(--tl)}
+.sel{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+@media(max-width:520px){.sel{grid-template-columns:minmax(0,1fr)}}
+.sel label{font-size:13px;color:var(--mut)}
+select{display:block;width:100%;min-height:44px;font-size:16px;border:1px solid var(--ink);background:#fff;color:var(--ink);padding:0 8px;margin-top:2px}
+.ck{display:flex;align-items:center;gap:8px;min-height:44px;font-size:15px}
+.ck input{width:22px;height:22px;accent-color:var(--tl)}
+#xm{font-size:14px;margin:0 0 8px}
+.or{font-size:13px;color:var(--mut);margin:12px 0 6px}
+</style>
+<dialog id="dImp"><div class="dl">
+  <h2>ベッド番号を登録</h2>
+  <p>Excel・CSVファイルを選ぶか、番号を貼り付けてください。全角も自動で半角にします。</p>
+  <label class="fbtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 3H6v18h12V7z"/><path d="M14 3v4h4M9 12l6 6M15 12l-6 6"/></svg>Excel・CSVから読み込む<input type="file" id="xf" accept=".xlsx,.xls,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel,text/csv" hidden></label>
+  <p id="xm"></p>
+  <div id="xo" hidden>
+    <div class="sel">
+      <label>シート<select id="xs"></select></label>
+      <label>ベッド番号の列<select id="xc"></select></label>
+      <label>一緒に表示する列<select id="xl"></select></label>
+    </div>
+    <label class="ck"><input type="checkbox" id="xh">1行目は見出し（読み込まない）</label>
+  </div>
+  <p class="or">読み込んだ番号（ここで直接貼り付け・修正もできます。改行・スペース・カンマ区切り）</p>
+  <textarea id="imp" placeholder="301&#10;302&#10;303-1&#10;A-12"></textarea>
+  <div id="prev"></div>
+  <div class="act">
+    <button id="iAdd" class="pri">今のリストに追加</button>
+    <button id="iRep">置き換える</button>
+    <button id="iCan">閉じる</button>
+  </div>
+</div></dialog>
+
+<dialog id="dItem"><div class="dl">
+  <h2 id="hNo"></h2>
+  <p id="hInfo"></p>
+  <div class="act" style="margin-top:4px">
+    <button id="hDone" class="pri">完了にする</button>
+    <button id="hTodo">未完了に戻す</button>
+  </div>
+  <p style="margin-top:14px">保留にする（その日できなかった理由）</p>
+  <div class="chips" id="hChips"></div>
+  <input id="hMemo" placeholder="理由・メモ">
+  <div class="act">
+    <button id="hHold">保留にする</button>
+    <button id="hDel">リストから削除</button>
+    <button id="hCan">閉じる</button>
+  </div>
+</div></dialog>
+
+<dialog id="dSum"><div class="dl">
+  <h2>まとめ</h2>
+  <p id="sumHead"></p>
+  <pre id="sumTxt"></pre>
+  <div class="act">
+    <button id="cTxt" class="pri">報告文をコピー</button>
+    <button id="cCsv">CSVをコピー</button>
+    <button id="cCan">閉じる</button>
+  </div>
+  <p id="cMsg"></p>
+</div></dialog>
+
+<dialog id="dCf"><div class="dl">
+  <h2 id="cfT"></h2>
+  <p id="cfM"></p>
+  <div class="act"><button id="cfY" class="dng">実行</button><button id="cfN">やめる</button></div>
+</div></dialog>
+
+<script>
+{
+const KEY='morenashi.v1';
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const norm=s=>String(s).normalize('NFKC').replace(/[\s　]+/g,'').replace(/[‐－―ー−]/g,'-').toUpperCase();
+const hm=t=>{const d=new Date(t);return d.getHours()+':'+String(d.getMinutes()).padStart(2,'0')};
+const ymd=t=>{const d=new Date(t);return d.getFullYear()+'/'+(d.getMonth()+1)+'/'+d.getDate()};
+const cmp=(a,b)=>a.no.localeCompare(b.no,'ja',{numeric:true});
+
+let S=null, tab='todo', hist=[];
+function sample(){
+  const now=Date.now(), items=[];
+  [201,202,203,205,206,207,208,210,211,212,213,215,216,217,218,220,301,302,303,305,306,307,308,310].forEach((n,i)=>{
+    const it={no:String(n),st:'todo'};
+    if(i<9){it.st='done';it.t=now-(9-i)*420000}
+    if(i===4){it.st='hold';it.memo='使用中';it.t=now-1800000}
+    items.push(it)});
+  return {job:'サンプル病院 2F・3F キャスター点検',items,log:[],sample:true};
+}
+try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}
+if(!S||!Array.isArray(S.items))S=sample();
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+const find=no=>S.items.find(i=>i.no===no);
+const snap=()=>{hist.push(JSON.stringify(S));if(hist.length>50)hist.shift()};
+const buzz=p=>{try{navigator.vibrate&&navigator.vibrate(p)}catch(e){}};
+
+const TABS=[['todo','残り'],['done','完了'],['hold','保留'],['all','全部']];
+function render(){
+  const n=S.items.length,d=S.items.filter(i=>i.st==='done').length,h=S.items.filter(i=>i.st==='hold').length;
+  $('sAll').textContent=n;$('sDone').textContent=d;$('sHold').textContent=h;$('sRest').textContent=n-d-h;
+  $('pBar').style.width=n?(d/n*100)+'%':'0';
+  $('job').value=S.job||'';
+  const cnt={todo:n-d-h,done:d,hold:h,all:n};
+  $('tabs').innerHTML=TABS.map(([k,l])=>`<button role="tab" data-t="${k}" aria-selected="${tab===k}">${l} ${cnt[k]}</button>`).join('');
+  let list=S.items.filter(i=>tab==='all'||i.st===tab);
+  list=tab==='done'?list.sort((a,b)=>b.t-a.t):list.sort(cmp);
+  $('grid').innerHTML=list.length?list.map(i=>`<button class="c ${i.st}${i.ex?' ex':''}" data-no="${esc(i.no)}"><b>${esc(i.no)}</b><small>${
+    [i.lb?esc(i.lb):'',i.st==='done'?hm(i.t)+' 完了':i.st==='hold'?esc(i.memo||'保留'):''].filter(Boolean).join(' ・ ')}</small></button>`).join('')
+    :`<div class="empty">${n?(tab==='todo'?'残りはありません。抜け漏れなし。保留も確認しておきましょう。':'該当なし'):'まだ番号が登録されていません。「番号を登録」から事前チェックの番号を貼り付けてください。'}</div>`;
+  $('sample').textContent=S.sample?'表示中はサンプルです。「新しい作業」で消して始められます。':'';
+}
+function fb(cls,big,msg,btn){
+  const el=$('fb');el.className=cls;
+  el.innerHTML=`<span class="big">${big}</span><span class="msg">${msg}</span>`+(btn?`<button id="fbB">${btn.label}</button>`:'');
+  if(btn)$('fbB').onclick=btn.fn;
+  el.classList.remove('shake');void el.offsetWidth;if(cls!=='ok')el.classList.add('shake');
+}
+function flash(no){const c=document.querySelector(`.c[data-no="${CSS.escape(no)}"]`);if(c){c.classList.add('flash');c.scrollIntoView({block:'nearest'});setTimeout(()=>c.classList.remove('flash'),900)}}
+function log(no,r){(S.log=S.log||[]).push({no,r,t:Date.now()});if(S.log.length>2000)S.log.shift()}
+
+function submit(raw){
+  const no=norm(raw);if(!no)return;
+  const it=find(no);$('num').value='';
+  if(!it){
+    log(no,'out');save();buzz([80,60,80]);
+    fb('out','リスト外 '+esc(no),'事前チェックにない番号です。打ち間違いでなければ追加できます。',{label:'追加して完了',fn:()=>{snap();S.items.push({no,st:'done',t:Date.now(),ex:true});log(no,'add');save();tab='done';render();fb('ok','追加 '+esc(no),'リスト外として追加し、完了にしました。');$('num').focus()}});
+    return;
+  }
+  if(it.st==='done'){
+    log(no,'dup');save();buzz([200,80,200,80,200]);
+    fb('dup','重複！ '+esc(no),`${hm(it.t)} に完了済みです。もう一度作業していないか確認してください。`);
+    tab='done';render();flash(no);return;
+  }
+  snap();const wasHold=it.st==='hold';
+  it.st='done';it.t=Date.now();delete it.memo;log(no,'ok');save();buzz(40);
+  const rest=S.items.filter(i=>i.st==='todo').length;
+  fb('ok','OK '+esc(no),(wasHold?'保留から完了へ。':'')+`残り ${rest} 台`);
+  render();flash(no);
+}
+$('f').addEventListener('submit',e=>{e.preventDefault();submit($('num').value);$('num').focus()});
+$('kb').onclick=()=>{const n=$('num'),t=n.inputMode==='numeric';n.inputMode=t?'text':'numeric';$('kb').textContent=t?'123':'ABC';n.blur();n.focus()};
+$('job').addEventListener('input',e=>{S.job=e.target.value;save()});
+$('tabs').addEventListener('click',e=>{const b=e.target.closest('[data-t]');if(b){tab=b.dataset.t;render()}});
+
+// item dialog
+let cur=null;
+const HOLDS=['使用中','患者不在','部品待ち','移動不可','見当たらない'];
+$('hChips').innerHTML=HOLDS.map(h=>`<button data-h="${h}">${h}</button>`).join('');
+$('hChips').addEventListener('click',e=>{const b=e.target.closest('[data-h]');if(b)$('hMemo').value=b.dataset.h});
+$('grid').addEventListener('click',e=>{
+  const b=e.target.closest('.c');if(!b)return;cur=find(b.dataset.no);if(!cur)return;
+  $('hNo').textContent='ベッド '+cur.no;
+  $('hInfo').textContent=cur.st==='done'?ymd(cur.t)+' '+hm(cur.t)+' 完了':cur.st==='hold'?'保留：'+(cur.memo||''):'未作業'+(cur.ex?'（リスト外追加）':'');
+  $('hMemo').value=cur.memo||'';$('dItem').showModal();
+});
+const setSt=(st,memo)=>{snap();cur.st=st;if(st==='todo'){delete cur.t;delete cur.memo}else{cur.t=Date.now();if(memo!==undefined)cur.memo=memo;else delete cur.memo}log(cur.no,st);save();$('dItem').close();render()};
+$('hDone').onclick=()=>setSt('done');
+$('hTodo').onclick=()=>setSt('todo');
+$('hHold').onclick=()=>setSt('hold',$('hMemo').value.trim()||'保留');
+$('hDel').onclick=()=>{snap();S.items=S.items.filter(i=>i!==cur);save();$('dItem').close();render()};
+$('hCan').onclick=()=>$('dItem').close();
+
+// import
+const parse=t=>t.split(/[\n\r,、，\t ]+/).map(norm).filter(Boolean);
+function preview(){
+  const a=parse($('imp').value),seen=new Set(),dup=new Set(),exist=[];
+  a.forEach(n=>{if(seen.has(n))dup.add(n);seen.add(n);if(find(n))exist.push(n)});
+  $('prev').innerHTML=a.length?`${seen.size} 件を読み取り`+(dup.size?`<br><span class="w">貼り付け内で重複：${[...dup].map(esc).join('、')}（1件にまとめます）</span>`:'')+(exist.length?`<br><span class="w">登録済み：${[...new Set(exist)].map(esc).join('、')}（追加時はスキップ）</span>`:''):'';
+  return [...seen];
+}
+$('imp').addEventListener('input',preview);
+$('bList').onclick=()=>{$('imp').value='';LB={};$('xo').hidden=true;$('xm').textContent='';preview();$('dImp').showModal()};
+let LB={},WB=null,ROWS=[];
+const lib=()=>window.XLSX?Promise.resolve():new Promise((ok,ng)=>{const t=document.createElement('script');t.src='https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';t.onload=ok;t.onerror=ng;document.head.appendChild(t)});
+const colName=i=>{let r='';i++;while(i){const m=(i-1)%26;r=String.fromCharCode(65+m)+r;i=(i-m-1)/26}return r};
+$('xf').addEventListener('change',async e=>{
+  const f=e.target.files[0];if(!f)return;$('xm').textContent='読み込み中…';
+  try{await lib();WB=XLSX.read(await f.arrayBuffer(),{type:'array'});
+    $('xs').innerHTML=WB.SheetNames.map((n,i)=>`<option value="${i}">${esc(n)}</option>`).join('');
+    $('xo').hidden=false;sheet();
+  }catch(err){$('xm').textContent='読み込めませんでした。電波を確認するか、.xlsx / .csv で保存し直して試してください。'}
+  e.target.value='';
+});
+function sheet(){
+  const ws=WB.Sheets[WB.SheetNames[+$('xs').value||0]];
+  ROWS=XLSX.utils.sheet_to_json(ws,{header:1,raw:false,defval:''}).filter(r=>r.some(c=>String(c).trim()));
+  const w=Math.max(1,...ROWS.map(r=>r.length)),hd=ROWS[0]||[];
+  const opts=[...Array(w).keys()].map(i=>{
+    const h=String(hd[i]||'').trim(),ex=ROWS.slice(1,3).map(r=>String(r[i]||'').trim()).filter(Boolean).join(', ');
+    return `<option value="${i}">${colName(i)}列${h?'：'+esc(h.slice(0,12)):''}${ex?'（'+esc(ex.slice(0,16))+'…）':''}</option>`}).join('');
+  $('xc').innerHTML='<option value="-1">選んでください</option>'+opts;$('xl').innerHTML='<option value="-1">なし</option>'+opts;
+  $('xc').value='-1';$('xl').value='-1';hdSet=false;
+  apply();
+}
+let hdSet=false;
+function apply(){
+  const c=+$('xc').value,l=+$('xl').value,nos=[];LB={};
+  if(c<0){$('imp').value='';preview();$('xm').textContent='「ベッド番号の列」を選んでください。';return}
+  if(!hdSet){hdSet=true;$('xh').checked=ROWS.length>1&&!/\d/.test(String(ROWS[0][c]||''))}
+  $('xm').textContent='';
+  ($('xh').checked?ROWS.slice(1):ROWS).forEach(r=>{const n=norm(r[c]??'');if(!n)return;nos.push(n);const v=l>=0?String(r[l]??'').trim():'';if(v&&!LB[n])LB[n]=v});
+  $('imp').value=nos.join('\n');preview();
+}
+$('xs').onchange=sheet;$('xc').onchange=apply;$('xl').onchange=apply;$('xh').onchange=apply;
+$('iCan').onclick=()=>$('dImp').close();
+$('iAdd').onclick=()=>{const a=preview();if(!a.length){$('xo').hidden||($('xm').textContent='「ベッド番号の列」を選んでください。');return}snap();if(S.sample){S={job:'',items:[],log:[]}}a.forEach(n=>{const e=find(n);if(!e)S.items.push(LB[n]?{no:n,st:'todo',lb:LB[n]}:{no:n,st:'todo'});else if(LB[n])e.lb=LB[n]});save();tab='todo';$('dImp').close();render();fb('','登録 '+a.length+' 件','作業したら番号を入れていきましょう。')};
+$('iRep').onclick=()=>{const a=preview();if(!a.length)return;confirmBox('リストを置き換え','今の進捗は消えて、貼り付けた番号だけのリストになります。',()=>{snap();S={job:S.sample?'':S.job,items:a.map(n=>LB[n]?{no:n,st:'todo',lb:LB[n]}:{no:n,st:'todo'}),log:[]};save();tab='todo';$('dImp').close();render();fb('','登録 '+a.length+' 件','作業したら番号を入れていきましょう。')})};
+
+// confirm
+let cfFn=null;
+function confirmBox(t,m,fn){$('cfT').textContent=t;$('cfM').textContent=m;cfFn=fn;$('dCf').showModal()}
+$('cfY').onclick=()=>{$('dCf').close();cfFn&&cfFn()};
+$('cfN').onclick=()=>$('dCf').close();
+$('bNew').onclick=()=>confirmBox('新しい作業を始める','登録した番号と進捗をすべて消します。先に「まとめ」で報告文をコピーしておくと安心です。',()=>{snap();S={job:'',items:[],log:[]};save();tab='todo';render();fb('','','「番号を登録」から事前チェックの番号を貼り付けてください。');$('bList').click()});
+$('bUndo').onclick=()=>{if(!hist.length){fb('','','戻せる操作がありません。');return}S=JSON.parse(hist.pop());save();render();fb('','元に戻しました','直前の操作を取り消しました。')};
+
+// summary
+function sumText(){
+  const by=s=>S.items.filter(i=>i.st===s).sort(cmp);
+  const d=by('done'),h=by('hold'),r=by('todo'),ex=S.items.filter(i=>i.ex);
+  const dups=(S.log||[]).filter(l=>l.r==='dup');
+  const L=[`【${S.job||'ベッド作業'}】${ymd(Date.now())}`,
+    `全体 ${S.items.length} 台／完了 ${d.length}／保留 ${h.length}／残り ${r.length}`];
+  if(r.length)L.push('','■ 未作業（抜け）',r.map(i=>i.no+(i.lb?`（${i.lb}）`:'')).join('、'));
+  if(h.length)L.push('','■ 保留',...h.map(i=>`${i.no}：${i.memo||''}`));
+  if(ex.length)L.push('','■ リスト外で追加',ex.map(i=>i.no).join('、'));
+  if(dups.length)L.push('',`■ 重複入力の警告 ${dups.length} 回`,[...new Set(dups.map(l=>l.no))].join('、'));
+  if(!r.length&&!h.length)L.push('','抜け漏れなし。');
+  return L.join('\n');
+}
+function csv(){return ['番号,表示列,状態,時刻,メモ,リスト外',...S.items.slice().sort(cmp).map(i=>[i.no,(i.lb||'').replace(/,/g,'、'),{done:'完了',hold:'保留',todo:'未作業'}[i.st],i.t?ymd(i.t)+' '+hm(i.t):'',(i.memo||'').replace(/,/g,'、'),i.ex?'○':''].join(','))].join('\n')}
+$('bSum').onclick=()=>{const r=S.items.filter(i=>i.st==='todo').length;$('sumHead').textContent=r?`まだ ${r} 台残っています。`:'残りはゼロです。';$('sumTxt').textContent=sumText();$('cMsg').textContent='';$('dSum').showModal()};
+const copy=async(t,m)=>{try{await navigator.clipboard.writeText(t);$('cMsg').textContent=m}catch(e){$('cMsg').textContent='コピーできませんでした。上の文を長押しで選んでコピーしてください。'}};
+$('cTxt').onclick=()=>copy(sumText(),'報告文をコピーしました。');
+$('cCsv').onclick=()=>copy(csv(),'CSVをコピーしました。Excelに貼り付けできます。');
+$('cCan').onclick=()=>$('dSum').close();
+
+render();
+}
+</script>
+</body>
+</html>
