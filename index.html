@@ -51,13 +51,14 @@ h1{margin:0;font-size:22px;font-weight:700;letter-spacing:.02em}
     <div class="ic">
       <button id="bList" aria-label="番号を登録" title="番号を登録"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 5v14M5 12h14"/></svg></button>
       <button id="bSum" aria-label="まとめ" title="まとめ"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M5 4h14v16H5zM9 9h6M9 13h6M9 17h3"/></svg></button>
+      <button id="bPn" aria-label="部品の品番" title="部品の品番"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 3h8l10 10-8 8L3 11z"/><circle cx="7.5" cy="7.5" r="1.5"/></svg></button>
       <button id="bNew" aria-label="新しい作業" title="新しい作業"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/></svg></button>
     </div>
   </div>
   <input id="job" placeholder="病院名・病棟・作業内容" aria-label="作業名">
   <div class="prog">
     <div class="rest"><small>残り</small><strong id="sRest">0</strong></div>
-    <div class="sub">完了 <b id="sDone">0</b> / <b id="sAll">0</b><br><span class="h">保留 <b id="sHold">0</b></span></div>
+    <div class="sub">完了 <b id="sDone">0</b> / <b id="sAll">0</b><br><span class="h">保留 <b id="sHold">0</b></span><span id="sPartW" hidden><br>残り部品 <b id="sPart">0</b></span></div>
   </div>
   <div class="bar"><i id="pBar"></i></div>
 </header>
@@ -70,6 +71,9 @@ h1{margin:0;font-size:22px;font-weight:700;letter-spacing:.02em}
 main{padding:0 0 calc(110px + env(safe-area-inset-bottom))}
 #grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
 @media(min-width:600px){#grid{grid-template-columns:repeat(auto-fill,minmax(130px,1fr))}}
+#grid.g2{grid-template-columns:repeat(2,minmax(0,1fr))}
+@media(min-width:600px){#grid.g2{grid-template-columns:repeat(auto-fill,minmax(180px,1fr))}}
+.c.rp b{padding-right:34px}
 .c{position:relative;text-align:left;padding:10px 12px;min-height:72px;border:1px solid var(--ln);background:#fff;display:flex;flex-direction:column;justify-content:center;transition:background .18s,border-color .18s,color .18s}
 .c b{font-size:var(--fs,22px);font-weight:700;line-height:1.1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-variant-numeric:tabular-nums;letter-spacing:-.01em}
 .c small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -80,6 +84,14 @@ main{padding:0 0 calc(110px + env(safe-area-inset-bottom))}
 .c.hold{background:var(--amb2);border-color:var(--amb)}.c.hold b{color:var(--amb)}
 .c.pop{animation:pop .5s}
 @keyframes pop{0%{transform:scale(.92)}60%{transform:scale(1.05)}100%{transform:scale(1)}}
+.c .ln{font-size:12px;font-weight:700;line-height:1.3;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin-top:2px}
+.c.done .ln{color:#fff}.c.hold .ln{color:#7a5400}
+.c .pc{position:absolute;top:7px;right:8px;font-size:11px;font-weight:700;color:var(--mut);font-variant-numeric:tabular-nums}
+.c.done .pc{color:#fff}.c.hold .pc{color:var(--amb)}
+.c .pb{position:absolute;left:0;right:0;bottom:0;height:4px;background:var(--sf)}
+.c .pb i{display:block;height:100%;background:var(--red)}
+.c.done .pb{display:none}
+.c.rp{min-height:84px;padding-bottom:12px}
 .empty{padding:40px 0;color:var(--mut);text-align:center;grid-column:1/-1}
 .empty button{margin-top:14px;background:var(--ink);color:#fff;border:0;padding:0 22px;font-weight:700}
 </style>
@@ -103,6 +115,7 @@ dialog::backdrop{background:rgba(17,18,20,.4)}
 .ghost{border:0;color:var(--mut)}
 .chips{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}
 .chips button{font-size:14px;min-height:38px;padding:0 12px}
+.chips button.on{background:var(--ink);color:#fff;border-color:var(--ink)}
 .in{width:100%;min-height:44px;border:1px solid var(--ln);padding:8px 10px;font-size:16px;background:#fff}
 .in:focus{outline:0;border-color:var(--ink)}
 textarea.in{min-height:150px}
@@ -120,15 +133,38 @@ textarea.in{min-height:150px}
 #prev .w{color:var(--amb)}
 pre{background:var(--sf);padding:14px;white-space:pre-wrap;font:14px/1.7 inherit;max-height:45vh;overflow:auto;margin:8px 0 0}
 #cMsg{font-size:13px}
+.pl{border-top:1px solid var(--ln);margin:4px 0 2px}
+.pr{display:flex;align-items:center;gap:12px;width:100%;min-height:56px;border:0;border-bottom:1px solid var(--ln);background:#fff;padding:6px 0;text-align:left}
+.pr .bx{flex:none;width:26px;height:26px;border:2px solid #c4c8cc;display:grid;place-items:center}
+.pr.on .bx{background:var(--red);border-color:var(--red)}
+.pr .bx svg{width:16px;height:16px;opacity:0}.pr.on .bx svg{opacity:1}
+.pr .tx{flex:1}.pr .tx b{display:block;font-size:16px;line-height:1.3}.pr.on .tx b{color:#9aa0a6;text-decoration:line-through}
+.pr .tx small{display:block;font-size:13px;color:var(--mut)}
+
+.pr .pn{display:inline-block;margin-top:4px;font-size:14px;font-weight:700;background:var(--sf);border-left:3px solid var(--ink);padding:2px 8px;letter-spacing:.02em}
+.pr.on .pn{opacity:.45}
+.pg h3{margin:16px 0 4px;font-size:15px}
+.prow{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:8px;align-items:center;padding:6px 0;border-bottom:1px solid var(--ln)}
+.prow span{font-size:14px}.prow small{display:block;font-size:12px;color:var(--mut)}
+#hNote{font-size:13px;background:var(--sf);padding:8px 10px;margin:0 0 10px}
+#hNote:empty{display:none}
+.rn{border:1px solid var(--ink);padding:12px 14px;margin-top:12px}
+.rn b{display:block;font-size:15px}
+.rn p{margin:4px 0 0;color:var(--ink);font-size:14px}
 .hold-t{border-color:var(--amb);color:var(--amb)}
 </style>
 <div id="toast" role="status"><span id="tMsg"></span><button id="tUndo">取り消す</button></div>
 
 <dialog id="dImp"><div class="dl">
   <h2>番号を登録</h2>
-  <p>Excel・CSVを読み込むか、番号を貼り付けてください。</p>
+  <p>Excel・CSVを読み込むか、番号を貼り付けてください。RoundNoteのラウンド結果表を選ぶと、修理リストとして読み込みます。</p>
   <label class="fbtn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M14 3H6v18h12V7z"/><path d="M14 3v4h4"/></svg>Excel・CSVを選ぶ<input type="file" id="xf" accept=".xlsx,.xls,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel,text/csv" hidden></label>
   <p id="xm"></p>
+  <div id="rn" class="rn" hidden>
+    <b>RoundNoteのラウンド結果を読み込みます</b>
+    <p id="rnInfo"></p>
+    <label class="ck"><input type="checkbox" id="rnCaut">要注意のキャスターも修理に入れる</label>
+  </div>
   <div id="xo" hidden>
     <div class="sel">
       <label>シート<select id="xs"></select></label>
@@ -136,9 +172,12 @@ pre{background:var(--sf);padding:14px;white-space:pre-wrap;font:14px/1.7 inherit
       <label>一緒に表示する列<select id="xl"></select></label>
     </div>
     <label class="ck"><input type="checkbox" id="xh">1行目は見出し（読み込まない）</label>
+    <span class="lab">修理する内容の列（あれば選ぶ・いくつでも）</span>
+    <div class="chips" id="xp"></div>
   </div>
-  <span class="lab">番号（改行・スペース・カンマ区切り。直接貼り付け・修正もできます）</span>
-  <textarea id="imp" class="in" placeholder="301&#10;302&#10;303"></textarea>
+  <div id="manual"><span class="lab">番号（改行・スペース・カンマ区切り。直接貼り付け・修正もできます）</span>
+  <textarea id="imp" class="in" placeholder="301&#10;302&#10;（修理リストにするとき）&#10;303：キャスター交換、サイドレール"></textarea>
+  <p style="font-size:12px;margin:4px 0 0">「番号：部品、部品」と書くと、修理する部品つきで登録できます。</p></div>
   <div id="prev"></div>
   <div class="act">
     <button id="iAdd" class="pri">今のリストに追加</button>
@@ -150,6 +189,8 @@ pre{background:var(--sf);padding:14px;white-space:pre-wrap;font:14px/1.7 inherit
 <dialog id="dItem"><div class="dl">
   <h2 id="hNo"></h2>
   <p id="hInfo"></p>
+  <div id="hNote"></div>
+  <div id="hParts" hidden><span class="lab" id="hPartT" style="margin-top:0"></span><div class="pl" id="hPartL"></div></div>
   <div class="act" style="margin-top:0">
     <button id="hDone" class="pri">完了にする</button>
     <button id="hTodo">未完了に戻す</button>
@@ -176,6 +217,13 @@ pre{background:var(--sf);padding:14px;white-space:pre-wrap;font:14px/1.7 inherit
   <p id="cMsg"></p>
 </div></dialog>
 
+<dialog id="dPn"><div class="dl">
+  <h2>部品の品番</h2>
+  <p>同じ型番には同じ部品を使います。ここで入れた品番は、ベッドを開いたときに出ます。次の病院でもそのまま使えます。</p>
+  <div id="pnList" class="pg"></div>
+  <div class="act"><button id="pnOk" class="pri">閉じる</button></div>
+</div></dialog>
+
 <dialog id="dCf"><div class="dl">
   <h2 id="cfT"></h2>
   <p id="cfM"></p>
@@ -191,6 +239,12 @@ const norm=s=>String(s).normalize('NFKC').replace(/[\s　]+/g,'').replace(/[‐�
 const hm=t=>{const d=new Date(t);return d.getHours()+':'+String(d.getMinutes()).padStart(2,'0')};
 const ymd=t=>{const d=new Date(t);return d.getFullYear()+'/'+(d.getMonth()+1)+'/'+d.getDate()};
 const cmp=(a,b)=>a.no.localeCompare(b.no,'ja',{numeric:true});
+const pDone=i=>i.parts?i.parts.filter(p=>p.ok).length:0;
+const restSum=i=>{const g={},o=[];i.parts.forEach(p=>{if(p.ok)return;if(!(p.n in g)){g[p.n]=0;o.push(p.n)}g[p.n]++});return o.length?o.map(k=>g[k]>1?k+'×'+g[k]:k).join('・'):'修理完了'};
+const pName=p=>p.n+(p.p?' '+p.p:'');
+const PKEY='checknote.pn';let PN={};try{PN=JSON.parse(localStorage.getItem(PKEY))||{}}catch(e){}
+const savePN=()=>{try{localStorage.setItem(PKEY,JSON.stringify(PN))}catch(e){}};
+const pnGet=(i,p)=>PN[(i.lb||'')+'|'+p.n+'|'+(p.p||'')]||PN[(i.lb||'')+'|'+p.n]||'';
 
 let S=null,tab='all',hist=[];
 try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}
@@ -206,13 +260,15 @@ function render(){
   const n=S.items.length,d=S.items.filter(i=>i.st==='done').length,h=S.items.filter(i=>i.st==='hold').length;
   $('sAll').textContent=n;$('sDone').textContent=d;$('sHold').textContent=h;$('sRest').textContent=n-d-h;
   $('pBar').style.width=n?(d/n*100)+'%':'0';
+  const hasP=S.items.some(i=>i.parts);$('sPartW').hidden=!hasP;$('grid').classList.toggle('g2',hasP);
+  if(hasP)$('sPart').textContent=S.items.reduce((a,i)=>a+(i.parts?i.parts.length-pDone(i):0),0);
   if(document.activeElement!==$('job'))$('job').value=S.job||'';
   const cnt={all:n,todo:n-d-h,done:d,hold:h};
   $('tabs').innerHTML=TABS.map(([k,l])=>`<button role="tab" data-t="${k}" aria-selected="${tab===k}">${l} ${cnt[k]}</button>`).join('');
   let list=S.items.filter(i=>tab==='all'||i.st===tab);
   list=tab==='done'?list.sort((a,b)=>b.t-a.t):list.sort(cmp);
-  $('grid').innerHTML=list.length?list.map(i=>`<button class="c ${i.st}" data-no="${esc(i.no)}"><b>${esc(i.no)}</b><small>${
-    [i.lb?esc(i.lb):'',i.st==='done'?hm(i.t):i.st==='hold'?esc(i.memo||'保留'):''].filter(Boolean).join(' ・ ')}</small></button>`).join('')
+  $('grid').innerHTML=list.length?list.map(i=>`<button class="c ${i.st}${i.parts?' rp':''}" data-no="${esc(i.no)}"><b>${esc(i.no)}</b><small>${
+    [i.lb?esc(i.lb):'',i.st==='done'?hm(i.t):i.st==='hold'?esc(i.memo||'保留'):''].filter(Boolean).join(' ・ ')}</small>${i.parts?`<span class="ln">${esc(restSum(i))}</span><span class="pc">${pDone(i)}/${i.parts.length}</span><span class="pb"><i style="width:${pDone(i)/i.parts.length*100}%"></i></span>`:''}</button>`).join('')
     :(n?`<div class="empty">${tab==='todo'?'残りはありません。':'該当なし'}</div>`
        :`<div class="empty">ベッド番号がまだ登録されていません。<br><button id="eAdd">番号を登録</button></div>`);
   fit();
@@ -230,7 +286,7 @@ let cur=null;
 $('grid').addEventListener('click',e=>{
   if(e.target.id==='eAdd'){$('bList').click();return}
   const b=e.target.closest('.c');if(!b)return;const it=find(b.dataset.no);if(!it)return;
-  if(it.st==='todo'){
+  if(it.st==='todo'&&!it.parts){
     snap();it.st='done';it.t=Date.now();save();render();pop(it.no);
     const r=S.items.filter(i=>i.st==='todo').length,h=S.items.filter(i=>i.st==='hold').length;
     toast(r?`${it.no} 完了 ・ 残り ${r}`:(h?`残りゼロ ・ 保留が ${h} 台あります`:'すべて完了しました'),true);
@@ -238,14 +294,32 @@ $('grid').addEventListener('click',e=>{
   }
   cur=it;
   $('hNo').textContent=it.no+(it.lb?'　'+it.lb:'');
-  $('hInfo').textContent=it.st==='done'?ymd(it.t)+' '+hm(it.t)+' に完了':'保留：'+(it.memo||'');
+  openItem();$('hMemo').value=it.memo||'';$('dItem').showModal();
+});
+function openItem(){
+  const it=cur;
+  $('hInfo').textContent=[it.ward,it.st==='done'?ymd(it.t)+' '+hm(it.t)+' に完了':it.st==='hold'?'保留：'+(it.memo||''):it.parts?'修理前':''].filter(Boolean).join(' ・ ');
+  $('hNote').textContent=it.note?'メモ：'+it.note:'';
+  $('hParts').hidden=!it.parts;
+  if(it.parts){
+    $('hPartT').textContent='修理する部品　'+pDone(it)+' / '+it.parts.length+' 完了';
+    $('hPartL').innerHTML=it.parts.map((p,k)=>`<button class="pr${p.ok?' on':''}" data-k="${k}"><span class="bx"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="3"><path d="M5 12l5 5 9-10"/></svg></span><span class="tx"><b>${esc(pName(p))}</b><small>${esc(p.d)}</small>${(pn=>pn?`<span class="pn">品番 ${esc(pn)}</span>`:'')(pnGet(it,p))}</span></button>`).join('');
+  }
+  $('hDone').textContent=it.parts?'全部終わった':'完了にする';
   $('hDone').hidden=it.st==='done';
-  $('hMemo').value=it.memo||'';$('dItem').showModal();
+}
+$('hPartL').addEventListener('click',e=>{
+  const b=e.target.closest('[data-k]');if(!b||!cur||!cur.parts)return;
+  snap();const p=cur.parts[+b.dataset.k];p.ok=!p.ok;
+  if(pDone(cur)===cur.parts.length){cur.st='done';cur.t=Date.now();delete cur.memo}
+  else if(cur.st==='done'){cur.st='todo';delete cur.t}
+  save();render();openItem();
+  if(cur.st==='done'){$('dItem').close();pop(cur.no);toast(cur.no+' の修理が終わりました',true)}
 });
 const HOLDS=['使用中','患者不在','部品待ち','移動不可','見当たらない'];
 $('hChips').innerHTML=HOLDS.map(h=>`<button data-h="${h}">${h}</button>`).join('');
 $('hChips').addEventListener('click',e=>{const b=e.target.closest('[data-h]');if(b)$('hMemo').value=b.dataset.h});
-const setSt=(st,memo)=>{snap();cur.st=st;if(st==='todo'){delete cur.t;delete cur.memo}else{cur.t=Date.now();if(memo!==undefined)cur.memo=memo;else delete cur.memo}save();$('dItem').close();render();toast(cur.no+' を'+{todo:'未完了に戻しました',done:'完了にしました',hold:'保留にしました'}[st],true)};
+const setSt=(st,memo)=>{snap();if(cur.parts){if(st==='done')cur.parts.forEach(p=>p.ok=true);if(st==='todo')cur.parts.forEach(p=>p.ok=false)}cur.st=st;if(st==='todo'){delete cur.t;delete cur.memo}else{cur.t=Date.now();if(memo!==undefined)cur.memo=memo;else delete cur.memo}save();$('dItem').close();render();toast(cur.no+' を'+{todo:'未完了に戻しました',done:'完了にしました',hold:'保留にしました'}[st],true)};
 $('hDone').onclick=()=>setSt('done');
 $('hTodo').onclick=()=>setSt('todo');
 $('hHold').onclick=()=>setSt('hold',$('hMemo').value.trim()||'保留');
@@ -256,16 +330,21 @@ $('job').addEventListener('input',e=>{S.job=e.target.value;save()});
 $('tabs').addEventListener('click',e=>{const b=e.target.closest('[data-t]');if(b){tab=b.dataset.t;render()}});
 
 // import
-const parse=t=>t.split(/[\n\r,、，\t ]+/).map(norm).filter(Boolean);
+const COLON=/^([^:：]+)[:：](.*)$/;
+const parse=t=>t.split(/\r?\n/).flatMap(l=>{const m=l.match(COLON);return m?[m[1]]:l.split(/[,、，\t ]+/)}).map(norm).filter(Boolean);
+const toPart=x=>{x=x.trim();const i=x.indexOf('（');return i>0?{n:x.slice(0,i).trim(),p:'',d:x.slice(i+1).replace(/）$/,''),ok:false}:{n:x,p:'',d:'',ok:false}};
+function textParts(t){const P={};t.split(/\r?\n/).forEach(l=>{const m=l.match(COLON);if(!m)return;const no=norm(m[1]);if(!no)return;
+  m[2].split(/[、,，\/／]/).map(x=>x.trim()).filter(Boolean).forEach(x=>{(P[no]=P[no]||[]).push(toPart(x))})});return P}
 function preview(){
   const a=parse($('imp').value),seen=new Set(),dup=new Set(),exist=new Set();
   a.forEach(n=>{if(seen.has(n))dup.add(n);seen.add(n);if(find(n))exist.add(n)});
-  $('prev').innerHTML=a.length?`${seen.size} 件`+(dup.size?`<br><span class="w">重複：${[...dup].map(esc).join('、')}（1件にまとめます）</span>`:'')+(exist.size?`<br><span class="w">登録済み：${[...exist].map(esc).join('、')}（追加時はスキップ）</span>`:''):'';
+  const TP=textParts($('imp').value),np=Object.values(TP).reduce((x,v)=>x+v.length,0);
+  $('prev').innerHTML=a.length?`${seen.size} 件`+(np?`（修理する部品 ${np} 個）`:'')+(dup.size?`<br><span class="w">重複：${[...dup].map(esc).join('、')}（1件にまとめます）</span>`:'')+(exist.size?`<br><span class="w">登録済み：${[...exist].map(esc).join('、')}（追加時はスキップ）</span>`:''):'';
   return [...seen];
 }
 $('imp').addEventListener('input',preview);
-let LB={},WB=null,ROWS=[],hdSet=false;
-$('bList').onclick=()=>{$('imp').value='';LB={};$('xo').hidden=true;$('xm').textContent='';preview();$('dImp').showModal()};
+let LB={},WB=null,ROWS=[],hdSet=false,RN=null,XP=new Set();
+$('bList').onclick=()=>{$('imp').value='';LB={};RN=null;$('rn').hidden=true;$('manual').hidden=false;$('xo').hidden=true;$('xm').textContent='';preview();$('dImp').showModal()};
 $('iCan').onclick=()=>$('dImp').close();
 const lib=()=>window.XLSX?Promise.resolve():new Promise((ok,ng)=>{const t=document.createElement('script');t.src='https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js';t.onload=ok;t.onerror=ng;document.head.appendChild(t)});
 const colName=i=>{let r='';i++;while(i){const m=(i-1)%26;r=String.fromCharCode(65+m)+r;i=(i-m-1)/26}return r};
@@ -273,10 +352,65 @@ $('xf').addEventListener('change',async e=>{
   const f=e.target.files[0];if(!f)return;$('xm').textContent='読み込み中…';
   try{await lib();WB=XLSX.read(await f.arrayBuffer(),{type:'array'});
     $('xs').innerHTML=WB.SheetNames.map((n,i)=>`<option value="${i}">${esc(n)}</option>`).join('');
+    if(rnFind()){$('xm').textContent='';return}
+    RN=null;$('rn').hidden=true;$('manual').hidden=false;
     $('xo').hidden=false;sheet();
   }catch(err){$('xm').textContent='読み込めませんでした。電波を確認するか、.xlsx / .csv で保存し直して試してください。'}
   e.target.value='';
 });
+// RoundNote ラウンド結果の読み込み
+const CAS=[['頭側・右','頭右'],['頭側・左','頭左'],['足側・右','足右'],['足側・左','足左']];
+function rnFind(){
+  const names=WB.SheetNames.slice().sort((a,b)=>(b==='ラウンド結果')-(a==='ラウンド結果'));
+  for(const nm of names){
+    const rows=XLSX.utils.sheet_to_json(WB.Sheets[nm],{header:1,raw:false,defval:''}).filter(r=>r.some(c=>String(c).trim()));
+    for(let h=0;h<Math.min(8,rows.length);h++){
+      const H=rows[h].map(x=>String(x||'').trim());
+      if(H.includes('型番')&&H.includes('頭側・右')&&H.some(x=>/^ベッド/.test(x))){RN={rows,h};rnBuild();return true}
+    }
+  }
+  return false;
+}
+function rnPN(){
+  const out={},SH={'頭側・右':'頭右','頭側・左':'頭左','足側・右':'足右','足側・左':'足左'};
+  WB.SheetNames.forEach(nm=>{
+    const rows=XLSX.utils.sheet_to_json(WB.Sheets[nm],{header:1,raw:false,defval:''});
+    const h=rows.findIndex(r=>r.some(c=>/^型番/.test(String(c).trim()))&&r.some(c=>String(c).trim()==='項目')&&r.some(c=>/部品(名|番号)/.test(String(c))));
+    if(h<0)return;
+    const H=rows[h].map(c=>String(c).trim()),iM=H.findIndex(x=>/^型番/.test(x)),iI=H.indexOf('項目'),iK=H.indexOf('種別'),iP=H.findIndex(x=>/部品(名|番号)/.test(x));
+    let m='';
+    rows.slice(h+1).forEach(r=>{const mv=String(r[iM]||'').trim();if(mv)m=mv;const it=String(r[iI]||'').trim(),v=String(r[iP]||'').trim();if(!m||!it||!v)return;
+      const cas=SH[it]&&(iK<0||/キャスター/.test(String(r[iK]||'')));
+      out[cas?m+'|キャスター|'+SH[it]:m+'|'+it]=v});
+  });
+  return out;
+}
+function rnBuild(){
+  const {rows,h}=RN,H=rows[h].map(x=>String(x||'').trim()),ix=n=>H.indexOf(n);
+  const iW=ix('病棟'),iR=ix('部屋番号')>=0?ix('部屋番号'):ix('部屋'),iB=H.findIndex(x=>/^ベッド(No|番号)?$/i.test(x)),iM=ix('型番'),iMemo=ix('メモ');
+  const ci=CAS.map(c=>ix(c[0])),last=Math.max(...ci);
+  const end=ix('写真枚数')>=0?ix('写真枚数'):(iMemo>=0?iMemo:H.length);
+  const pcols=[];for(let i=last+1;i<end;i++)if(H[i])pcols.push(i);
+  const caut=$('rnCaut').checked,items=[],used=new Set();let np=0;
+  rows.slice(h+1).forEach(r=>{
+    const g=i=>i>=0?String(r[i]??'').trim():'';
+    const parts=[];
+    CAS.forEach((c,k)=>{const v=g(ci[k]);if(/^要交換/.test(v)||(caut&&/^要注意/.test(v)))parts.push({n:'キャスター',p:c[1],d:v.replace(/^要/,''),ok:false})});
+    pcols.forEach(i=>{const v=g(i);if(/^重大/.test(v))parts.push({n:H[i],p:'',d:v,ok:false})});
+    if(!parts.length)return;
+    let no=norm([g(iR),g(iB)].filter(Boolean).join('-'))||('NO'+(items.length+1)),b=no,k=2;
+    while(used.has(no))no=b+'('+(k++)+')';used.add(no);
+    const it={no,st:'todo',parts};if(g(iM))it.lb=g(iM);if(g(iW))it.ward=g(iW);if(g(iMemo))it.note=g(iMemo);
+    items.push(it);np+=parts.length;
+  });
+  let hosp='';
+  for(let r=0;r<h;r++){const c=rows[r].map(x=>String(x||'').trim()).find(x=>x&&!/^訪問日|^日付/.test(x));if(c){hosp=c;break}}
+  RN.items=items;RN.hosp=hosp;RN.pn=rnPN();
+  $('rnInfo').textContent=(hosp?hosp+'　':'')+items.length+' 台・'+np+' 部品'+(caut?'（要交換・要注意キャスター、重大の部品）':'（要交換キャスター・重大の部品）')+(Object.keys(RN.pn).length?`。部品集計の品番 ${Object.keys(RN.pn).length} 件も読み込みます`:'');
+  $('rn').hidden=false;$('manual').hidden=true;$('xo').hidden=true;$('prev').innerHTML='';
+}
+$('rnCaut').onchange=()=>{if(RN)rnBuild()};
+const rnJob=()=>{if(!S.job&&RN.hosp)S.job=RN.hosp+' ベッド修理'};
 function sheet(){
   const ws=WB.Sheets[WB.SheetNames[+$('xs').value||0]];
   ROWS=XLSX.utils.sheet_to_json(ws,{header:1,raw:false,defval:''}).filter(r=>r.some(c=>String(c).trim()));
@@ -285,22 +419,64 @@ function sheet(){
     const h=String(hd[i]||'').trim(),ex=ROWS.slice(1,3).map(r=>String(r[i]||'').trim()).filter(Boolean).join(', ');
     return `<option value="${i}">${colName(i)}列${h?'：'+esc(h.slice(0,12)):''}${ex?'（'+esc(ex.slice(0,16))+'…）':''}</option>`}).join('');
   $('xc').innerHTML='<option value="-1">選んでください</option>'+opts;$('xl').innerHTML='<option value="-1">なし</option>'+opts;
-  $('xc').value='-1';$('xl').value='-1';hdSet=false;apply();
+  $('xc').value='-1';$('xl').value='-1';hdSet=false;XP=new Set();chips();apply();
 }
+function chips(){
+  const c=+$('xc').value,hd=ROWS[0]||[],w=Math.max(1,...ROWS.map(r=>r.length));
+  $('xp').innerHTML=[...Array(w).keys()].filter(i=>i!==c).map(i=>{const h=String(hd[i]||'').trim();return `<button data-i="${i}" class="${XP.has(i)?'on':''}">${colName(i)}${h?' '+esc(h.slice(0,10)):''}</button>`}).join('');
+}
+$('xp').addEventListener('click',e=>{const b=e.target.closest('[data-i]');if(!b)return;const i=+b.dataset.i;XP.has(i)?XP.delete(i):XP.add(i);chips();apply()});
+const IGN=/^(正常|ok|○|〇|-|ー|―|なし|無|無し|0|済|良|問題なし)$/i;
+const CONT=/内容|項目|作業|部品|修理|交換|不具合|故障|メモ|備考/;
+const STAT=/^(重大|中程度|軽微|要交換|要注意|要修理|交換|修理|破損|不良|故障|割れ|×|✕|✖|NG|あり|有)/i;
+function cellPieces(v,h){v=String(v??'').trim();if(!v||IGN.test(v))return[];
+  if(STAT.test(v)||(h&&!CONT.test(h)&&!/[、,，\/／\n]/.test(v)))return[h?`${h}（${v}）`:v];
+  return v.split(/[、,，\/／\n]/).map(x=>x.trim()).filter(x=>x&&!IGN.test(x));}
 function apply(){
   const c=+$('xc').value,l=+$('xl').value,nos=[];LB={};
   if(c<0){$('imp').value='';preview();$('xm').textContent='「ベッド番号の列」を選んでください。';return}
   if(!hdSet){hdSet=true;$('xh').checked=ROWS.length>1&&!/\d/.test(String(ROWS[0][c]||''))}
   $('xm').textContent='';
-  ($('xh').checked?ROWS.slice(1):ROWS).forEach(r=>{const n=norm(r[c]??'');if(!n)return;nos.push(n);const v=l>=0?String(r[l]??'').trim():'';if(v&&!LB[n])LB[n]=v});
-  $('imp').value=nos.join('\n');preview();
+  const hd=ROWS[0]||[],PM={};
+  ($('xh').checked?ROWS.slice(1):ROWS).forEach(r=>{const n=norm(r[c]??'');if(!n)return;const v=l>=0?String(r[l]??'').trim():'';if(v&&!LB[n])LB[n]=v;
+    if(XP.size){const ps=[...XP].sort((a,b)=>a-b).flatMap(i=>cellPieces(r[i],$('xh').checked?String(hd[i]||'').trim():''));if(!ps.length)return;if(!PM[n]){PM[n]=[];nos.push(n)}PM[n].push(...ps)}
+    else nos.push(n)});
+  $('imp').value=XP.size?nos.map(n=>n+'：'+PM[n].join('、')).join('\n'):nos.join('\n');
+  if(XP.size&&!nos.length)$('xm').textContent='選んだ列に修理する内容が見つかりませんでした。';
+  preview();
 }
-$('xs').onchange=sheet;$('xc').onchange=apply;$('xl').onchange=apply;$('xh').onchange=apply;
-const mk=n=>LB[n]?{no:n,st:'todo',lb:LB[n]}:{no:n,st:'todo'};
-$('iAdd').onclick=()=>{const a=preview();if(!a.length){if(!$('xo').hidden)$('xm').textContent='「ベッド番号の列」を選んでください。';return}
-  snap();a.forEach(n=>{const e=find(n);if(!e)S.items.push(mk(n));else if(LB[n])e.lb=LB[n]});save();tab='all';$('dImp').close();render();toast(a.length+' 件を登録しました',true)};
-$('iRep').onclick=()=>{const a=preview();if(!a.length)return;confirmBox('リストを置き換える','今の進み具合は消えて、この番号だけのリストになります。',()=>{snap();S={job:S.job,items:a.map(mk),log:[]};save();tab='all';$('dImp').close();render();toast(a.length+' 件を登録しました',true)})};
+$('xs').onchange=sheet;$('xc').onchange=()=>{XP.delete(+$('xc').value);chips();apply()};$('xl').onchange=apply;$('xh').onchange=apply;
+const mk=(n,TP)=>{const o={no:n,st:'todo'};if(LB[n])o.lb=LB[n];if(TP&&TP[n]&&TP[n].length)o.parts=TP[n];return o};
+$('iAdd').onclick=()=>{
+  if(RN){if(!RN.items.length){$('xm').textContent='修理の対象になるベッドがありません。';return}
+    if(S.sample){S={job:'',items:[],log:[]}}
+    snap();let add=0;RN.items.forEach(x=>{const e=find(x.no);if(!e){S.items.push(JSON.parse(JSON.stringify(x)));add++}else if(!e.parts){Object.assign(e,JSON.parse(JSON.stringify(x)),{st:e.st})}});
+    Object.assign(PN,RN.pn);savePN();rnJob();save();tab='all';$('dImp').close();render();toast(add+' 台を登録しました',true);return}
+  const a=preview();if(!a.length){if(!$('xo').hidden)$('xm').textContent='「ベッド番号の列」を選んでください。';return}
+  const TP=textParts($('imp').value);
+  if(S.sample){S={job:'',items:[],log:[]}}
+  snap();a.forEach(n=>{const e=find(n);if(!e)S.items.push(mk(n,TP));else{if(LB[n])e.lb=LB[n];if(TP[n]&&!e.parts){e.parts=TP[n];if(e.st==='done'){e.st='todo';delete e.t}}}});save();tab='all';$('dImp').close();render();toast(a.length+' 件を登録しました',true)};
+$('iRep').onclick=()=>{
+  if(RN){if(!RN.items.length){$('xm').textContent='修理の対象になるベッドがありません。';return}
+    confirmBox('リストを置き換える','今の進み具合は消えて、このラウンド結果の修理リストになります。',()=>{snap();S={job:'',items:JSON.parse(JSON.stringify(RN.items)),log:[]};Object.assign(PN,RN.pn);savePN();rnJob();save();tab='all';$('dImp').close();render();toast(RN.items.length+' 台を登録しました',true)});return}
+  const a=preview();if(!a.length)return;confirmBox('リストを置き換える','今の進み具合は消えて、この番号だけのリストになります。',()=>{const TP=textParts($('imp').value);snap();S={job:S.sample?'':S.job,items:a.map(n=>mk(n,TP)),log:[]};save();tab='all';$('dImp').close();render();toast(a.length+' 件を登録しました',true)})};
 
+// 部品の品番
+function pnRender(){
+  const g={},o=[];
+  S.items.forEach(i=>(i.parts||[]).forEach(p=>{const k=(i.lb||'')+'|'+p.n;if(!g[k]){g[k]={m:i.lb||'',n:p.n,all:0,rest:0,pos:new Set()};o.push(k)}g[k].all++;if(!p.ok)g[k].rest++;if(p.p)g[k].pos.add(p.p)}));
+  if(!o.length){$('pnList').innerHTML='<p>修理リストを読み込むと、型番と部品がここに並びます。</p>';return}
+  o.sort((a,b)=>a.localeCompare(b,'ja',{numeric:true}));
+  let last=null,h='';
+  o.forEach(k=>{const x=g[k];if(x.m!==last){h+=`<h3>${esc(x.m||'型番なし')}</h3>`;last=x.m}
+    const sp=[...x.pos].map(q=>PN[k+'|'+q]).filter(Boolean),v=PN[k]||(sp.length&&sp.every(y=>y===sp[0])?sp[0]:'');
+    h+=`<div class="prow"><span>${esc(x.n)}<small>残り ${x.rest} 個／全 ${x.all} 個</small></span><input class="in" data-k="${esc(k)}" value="${esc(v)}" placeholder="品番・部品名"></div>`});
+  $('pnList').innerHTML=h;
+}
+$('pnList').addEventListener('change',e=>{const t=e.target.closest('[data-k]');if(!t)return;const k=t.dataset.k,v=t.value.trim();
+  Object.keys(PN).forEach(x=>{if(x.startsWith(k+'|'))delete PN[x]});if(v)PN[k]=v;else delete PN[k];savePN()});
+$('bPn').onclick=()=>{pnRender();$('dPn').showModal()};
+$('pnOk').onclick=()=>{document.activeElement&&document.activeElement.blur&&document.activeElement.blur();$('dPn').close();render()};
 // confirm
 let cfFn=null;
 function confirmBox(t,m,fn){$('cfT').textContent=t;$('cfM').textContent=m;cfFn=fn;$('dCf').showModal()}
@@ -312,13 +488,16 @@ $('bNew').onclick=()=>confirmBox('新しい作業を始める','登録した番�
 function sumText(){
   const by=s=>S.items.filter(i=>i.st===s).sort(cmp);
   const d=by('done'),h=by('hold'),r=by('todo');
-  const L=[`【${S.job||'ベッド作業'}】${ymd(Date.now())}`,`全体 ${S.items.length} 台／完了 ${d.length}／保留 ${h.length}／残り ${r.length}`];
-  if(r.length)L.push('','■ 未作業',r.map(i=>i.no+(i.lb?`（${i.lb}）`:'')).join('、'));
-  if(h.length)L.push('','■ 保留',...h.map(i=>`${i.no}${i.lb?`（${i.lb}）`:''}：${i.memo||''}`));
+  const P=S.items.filter(i=>i.parts),tp=P.reduce((a,i)=>a+i.parts.length,0),rp=P.reduce((a,i)=>a+i.parts.length-pDone(i),0);
+  const L=[`【${S.job||'ベッド作業'}】${ymd(Date.now())}`,`全体 ${S.items.length} 台${P.length?`（${tp}部品）`:''}／完了 ${d.length}／保留 ${h.length}／残り ${r.length}`];
+  if(P.length&&rp){const g={},o=[];P.forEach(i=>i.parts.forEach(p=>{if(p.ok)return;const pn=pnGet(i,p);const k=(i.lb?i.lb+' ':'')+p.n+(pn?`（品番 ${pn}）`:'');if(!(k in g)){g[k]=0;o.push(k)}g[k]++}));
+    L.push('',`■ 残っている部品（${rp}個）`,...o.sort((a,b)=>a.localeCompare(b,'ja',{numeric:true})).map(k=>`${k} ${g[k]}個`))}
+  if(r.length)L.push('','■ 未作業',...(P.length?r.map(i=>i.no+(i.lb?`（${i.lb}）`:'')+(i.parts?`：${restSum(i)}`:'')):[r.map(i=>i.no+(i.lb?`（${i.lb}）`:'')).join('、')]));
+  if(h.length)L.push('','■ 保留',...h.map(i=>`${i.no}${i.lb?`（${i.lb}）`:''}：${i.memo||''}${i.parts?`（残り ${restSum(i)}）`:''}`));
   if(!r.length&&!h.length)L.push('','抜け漏れなし。');
   return L.join('\n');
 }
-function csv(){return ['番号,表示列,状態,時刻,メモ',...S.items.slice().sort(cmp).map(i=>[i.no,(i.lb||'').replace(/,/g,'、'),{done:'完了',hold:'保留',todo:'未作業'}[i.st],i.t?ymd(i.t)+' '+hm(i.t):'',(i.memo||'').replace(/,/g,'、')].join(','))].join('\n')}
+function csv(){const c=v=>String(v||'').replace(/[,\n]/g,'、');return ['番号,表示列,状態,時刻,メモ,修理部品,残り部品',...S.items.slice().sort(cmp).map(i=>[i.no,c(i.lb),{done:'完了',hold:'保留',todo:'未作業'}[i.st],i.t?ymd(i.t)+' '+hm(i.t):'',c(i.memo),i.parts?c(i.parts.map(p=>pName(p)+(pnGet(i,p)?`[${pnGet(i,p)}]`:'')).join(' / ')):'',i.parts?c(i.parts.filter(p=>!p.ok).map(pName).join(' / ')):''].join(','))].join('\n')}
 $('bSum').onclick=()=>{const r=S.items.filter(i=>i.st==='todo').length;$('sumHead').textContent=r?`まだ ${r} 台残っています。`:'残りはゼロです。';$('sumTxt').textContent=sumText();$('cMsg').textContent='';$('dSum').showModal()};
 const copy=async(t,m)=>{try{await navigator.clipboard.writeText(t);$('cMsg').textContent=m}catch(e){$('cMsg').textContent='コピーできませんでした。上の文を長押しで選んでコピーしてください。'}};
 $('cTxt').onclick=()=>copy(sumText(),'報告文をコピーしました。');
